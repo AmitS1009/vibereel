@@ -68,6 +68,7 @@ npx github:TanbirRamim/vibereel [options]
   --theme <name>     dark | light | retro | dracula
   --aspect <ratio>   16:9 | 9:16
   --duration <sec>   target length, 8-180 (default 30)
+  --tokens <mode>    fresh | all (default fresh: input + cache writes + output; all also includes cache reads)
   --gif, --mp4       also export video next to the HTML
   --open             open the result when done
   --no-redact        keep paths, emails and secrets as they are
@@ -113,6 +114,7 @@ Thanks to everyone who has contributed:
 - [@Niranjan7407](https://github.com/Niranjan7407): real line numbers in Claude edit scenes ([#27](https://github.com/TanbirRamim/vibereel/pull/27))
 - [@Praveenkanna16](https://github.com/Praveenkanna16): Dracula theme ([#29](https://github.com/TanbirRamim/vibereel/pull/29))
 - [@og-orca](https://github.com/og-orca): whole lines in the terminal pane and a tool counter that follows real calls ([#36](https://github.com/TanbirRamim/vibereel/pull/36), [#37](https://github.com/TanbirRamim/vibereel/pull/37))
+- [@techkayacodes](https://github.com/techkayacodes): `--tokens fresh|all` ([#38](https://github.com/TanbirRamim/vibereel/pull/38))
 
 ## Development
 
