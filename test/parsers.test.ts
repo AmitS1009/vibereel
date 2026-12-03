@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseClaude } from '../src/parsers/claude';
-import { parseCodex, patchToEdits } from '../src/parsers/codex';
+import { diskLookup, parseCodex, patchToEdits } from '../src/parsers/codex';
 import { cleanShellOutput, parseGemini } from '../src/parsers/gemini';
 import { build, parseSession } from '../src/index';
 import { storyboard } from '../src/storyboard';
@@ -166,6 +166,50 @@ describe('codex parser', () => {
     const ev = patchToEdits('*** Begin Patch\n*** Delete File: a.txt\n*** Update File: b.txt\n*** Move to: c.txt\n@@\n-x\n+y\n*** End Patch', 0);
     expect(ev[0]).toMatchObject({ kind: 'tool', name: 'delete' });
     expect(ev[1]).toMatchObject({ kind: 'edit', path: 'c.txt', added: 1, removed: 1 });
+  });
+});
+
+describe('codex edit line numbers', () => {
+  const patch = (body: string) => `*** Begin Patch\n*** Update File: a.txt\n@@\n${body}\n*** End Patch`;
+  const diskFor = (dir: string) => diskLookup(dir);
+
+  it('sets startLine from the file on disk when the first new line appears once', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibereel-'));
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'one\ntwo\nnew line\nthree\n');
+    const ev = patchToEdits(patch('-old line\n+new line'), 0, dir, diskFor(dir));
+    expect(ev[0]).toMatchObject({ kind: 'edit', path: 'a.txt', startLine: 3 });
+  });
+  it('leaves startLine unset when the text shows up more than once', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibereel-'));
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'new line\nmiddle\nnew line\n');
+    const ev = patchToEdits(patch('-old line\n+new line'), 0, dir, diskFor(dir));
+    expect(ev[0].kind === 'edit' && ev[0].startLine).toBeUndefined();
+  });
+  it('falls back to the whole block when the first line repeats or is blank', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibereel-'));
+    fs.writeFileSync(path.join(dir, 'a.txt'), '}\nfoo()\n}\nbar()\n\nbaz()\n');
+    const repeated = patchToEdits(patch(' }\n-old()\n+bar()'), 0, dir, diskFor(dir))[0];
+    expect(repeated).toMatchObject({ kind: 'edit', startLine: 3 });
+    const blank = patchToEdits(patch(' \n-old()\n+baz()'), 0, dir, diskFor(dir))[0];
+    expect(blank).toMatchObject({ kind: 'edit', startLine: 5 });
+    const both = patchToEdits(patch(' }'), 0, dir, diskFor(dir))[0];
+    expect(both.kind === 'edit' && both.startLine).toBeUndefined();
+  });
+  it('leaves startLine unset when the line is missing or the file is gone', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibereel-'));
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'something else\n');
+    const missing = patchToEdits(patch('-old\n+new line'), 0, dir, diskFor(dir))[0];
+    expect(missing.kind === 'edit' && missing.startLine).toBeUndefined();
+    const gone = patchToEdits(patch('-old\n+new line'), 0, path.join(dir, 'nope'), diskLookup(path.join(dir, 'nope')))[0];
+    expect(gone.kind === 'edit' && gone.startLine).toBeUndefined();
+  });
+  it('does not look anything up for a created file or without a lookup', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibereel-'));
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'new line\n');
+    const created = patchToEdits('*** Begin Patch\n*** Add File: a.txt\n+new line\n*** End Patch', 0, dir, diskFor(dir))[0];
+    expect(created.kind === 'edit' && created.startLine).toBeUndefined();
+    const none = patchToEdits(patch('-old\n+new line'), 0, dir)[0];
+    expect(none.kind === 'edit' && none.startLine).toBeUndefined();
   });
 });
 
