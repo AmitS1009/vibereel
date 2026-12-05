@@ -100,6 +100,39 @@ export function cleanShellOutput(raw: string): { text: string; ok?: boolean } {
   return { text: body.trim(), ok };
 }
 
+function editStartLine(resultDisplay: Json, oldString: string): number | undefined {
+  if (!resultDisplay || typeof resultDisplay !== 'object') return undefined;
+  if (typeof resultDisplay.originalContent === 'string' && oldString) {
+    const i = resultDisplay.originalContent.indexOf(oldString);
+    if (i >= 0) return resultDisplay.originalContent.slice(0, i).split('\n').length;
+  }
+  if (typeof resultDisplay.fileDiff === 'string') {
+    // Walk every hunk, tracking the old-file line number. Prefer the first removed
+    // line that matches old_string, so a hunk with an earlier unrelated change
+    // (or several hunks) still points at the right spot.
+    const first = oldString.split(/\r?\n/)[0];
+    let line = 0;
+    let firstChange: number | undefined;
+    for (const raw of resultDisplay.fileDiff.split('\n')) {
+      const l = raw.replace(/\r$/, '');
+      const m = l.match(/^@@ -(\d+)/);
+      if (m) { line = Number(m[1]); continue; }
+      if (line <= 0 || l.startsWith('---') || l.startsWith('+++')) continue;
+      if (l.startsWith('-')) {
+        if (first && l.slice(1) === first) return line;
+        firstChange ??= line;
+        line++;
+      } else if (l.startsWith('+')) {
+        firstChange ??= line;
+      } else if (l.startsWith(' ')) {
+        line++;
+      }
+    }
+    if (firstChange !== undefined) return firstChange;
+  }
+  return undefined;
+}
+
 function toolEvents(call: Json, at: number, cwd?: string): Event[] {
   const a = call.args ?? {};
   const name: string = call.name ?? '';
@@ -113,9 +146,14 @@ function toolEvents(call: Json, at: number, cwd?: string): Event[] {
       return [{ kind: 'command', at, command: cmd, output: out ? out.split('\n') : [], isTest, exitOk: failed ? false : ok ?? !(isTest && outputLooksFailed(out)) }];
     }
     case 'replace':
-    case 'edit':
+    case 'edit': {
       if (failed || !file) return [];
-      return [makeEdit(at, relPath(file, cwd), String(a.old_string ?? ''), String(a.new_string ?? ''))];
+      const oldStr = String(a.old_string ?? '');
+      const ev = makeEdit(at, relPath(file, cwd), oldStr, String(a.new_string ?? ''));
+      const startLine = editStartLine(call.resultDisplay, oldStr);
+      if (startLine !== undefined && ev.kind === 'edit') ev.startLine = startLine;
+      return [ev];
+    }
     case 'write_file':
       if (failed || !file) return [];
       return [makeEdit(at, relPath(file, cwd), null, String(a.content ?? ''))];

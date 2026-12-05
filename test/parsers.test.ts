@@ -262,6 +262,59 @@ describe('gemini parser', () => {
     expect(cleanShellOutput('Command: ls\nOutput: (empty)\nError: (none)\nExit Code: 0')).toEqual({ text: '', ok: true });
     expect(cleanShellOutput('Command: x\nOutput: \nError: boom\nExit Code: 2').ok).toBe(false);
   });
+  it('sets startLine on replace from resultDisplay.originalContent or fileDiff', () => {
+    const rec = {
+      sessionId: 's-lines',
+      messages: [
+        { type: 'user', timestamp: '2026-01-01T00:00:00Z', content: 'fix it' },
+        {
+          type: 'gemini',
+          timestamp: '2026-01-01T00:00:05Z',
+          toolCalls: [
+            {
+              name: 'replace',
+              args: { file_path: 'src/a.ts', old_string: 'const x = 1;', new_string: 'const x = 2;' },
+              resultDisplay: {
+                originalContent: 'line1\nline2\nline3\nconst x = 1;\nline5\n',
+              },
+            },
+            {
+              name: 'replace',
+              args: { file_path: 'src/b.ts', old_string: 'oldVal', new_string: 'newVal' },
+              resultDisplay: {
+                fileDiff: '--- a/src/b.ts\n+++ b/src/b.ts\n@@ -12,5 +12,5 @@\n ctx1\n ctx2\n-oldVal\n+newVal\n ctx3\n',
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const parsed = parseGemini(JSON.stringify(rec));
+    const edits = parsed.events.filter((e) => e.kind === 'edit');
+    expect(edits).toHaveLength(2);
+    expect(edits[0].kind === 'edit' && edits[0].startLine).toBe(4);
+    expect(edits[1].kind === 'edit' && edits[1].startLine).toBe(14);
+  });
+  it('picks the hunk line that matches old_string when the diff has several changes', () => {
+    const diff = '--- a/c.ts\n+++ b/c.ts\n@@ -3,3 +3,3 @@\n ctx\n-other\n+changed\n ctx\n@@ -20,3 +20,3 @@\n ctx\n-target();\n+target(1);\n ctx\n';
+    const rec = {
+      sessionId: 's-hunks',
+      messages: [
+        { type: 'user', timestamp: '2026-01-01T00:00:00Z', content: 'fix it' },
+        {
+          type: 'gemini',
+          timestamp: '2026-01-01T00:00:05Z',
+          toolCalls: [
+            { name: 'replace', args: { file_path: 'c.ts', old_string: 'target();', new_string: 'target(1);' }, resultDisplay: { fileDiff: diff } },
+            { name: 'replace', args: { file_path: 'd.ts', old_string: 'x', new_string: 'y' }, resultDisplay: { fileDiff: 'no hunks here' } },
+          ],
+        },
+      ],
+    };
+    const edits = parseGemini(JSON.stringify(rec)).events.filter((e) => e.kind === 'edit');
+    expect(edits[0].kind === 'edit' && edits[0].startLine).toBe(21);
+    expect(edits[1].kind === 'edit' && edits[1].startLine).toBeUndefined();
+  });
   it('finds sessions for a folder by its .project_root marker', () => {
     const all = [{ source: 'gemini' as const, id: '1', file: '/h/.gemini/tmp/blog/chats/session-1.jsonl', mtime: 1, size: 1, cwd: '/Users/dev/blog' }];
     expect(sessionsForCwd('/Users/dev/blog', all)).toHaveLength(1);
