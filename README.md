@@ -44,7 +44,7 @@ Then type `/vibereel` at the end of any session (or `/vibereel --gif --mp4`) and
 
 It doesn't play everything back. It picks the moments that tell the story (the first prompt, the biggest edits, red to green runs, the final message), skips the noise (`ls`, re-reads, tiny chatter) and fits them into the length you ask for.
 
-Three themes: `dark` (default), `light` and `retro`. Two shapes: `16:9` and `9:16` for phones. In the HTML player, press `space` to pause, `←`/`→` to scrub, `t` to switch themes and `a` to switch aspect.
+Three themes: `dark` (default), `light` and `retro`. Two shapes: `16:9` and `9:16` for phones. In the HTML player, press `space` to play or pause, `←`/`→` to scrub, `Home` or `End` to jump to the start or end, and `0`–`9` to jump to 0%–90%. Press `r` to restart playback, `t` to switch themes and `a` to switch aspect.
 
 ## Privacy
 

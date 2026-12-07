@@ -486,6 +486,14 @@
     else if (e.key === 'r') { tNow = 0; play(); }
     else if (e.key === 't') { body.dataset.theme = THEMES[(THEMES.indexOf(body.dataset.theme) + 1) % THEMES.length]; render(tNow); }
     else if (e.key === 'a') { body.dataset.aspect = body.dataset.aspect === '9:16' ? '16:9' : '9:16'; build(); render(tNow); }
+    else if (e.ctrlKey || e.metaKey || e.altKey) return;
+    else if (e.key === 'Home' || e.key === 'End' || /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.key === 'Home') seekPlay(0);
+      else if (e.key === 'End') { pause(); seekPlay(R.duration); }
+      else seekPlay(R.duration * Number(e.key) / 10);
+    }
   });
   document.getElementById('stage').addEventListener('click', function (e) { if (!e.target.closest('#scrub')) { playing ? pause() : play(); } });
 
