@@ -119,6 +119,7 @@ Thanks to everyone who has contributed:
 - [@iyazici00](https://github.com/iyazici00): redacting Stripe webhook secrets, DigitalOcean, Shopify and Linear tokens ([#43](https://github.com/TanbirRamim/vibereel/pull/43), [#49](https://github.com/TanbirRamim/vibereel/pull/49))
 - [@sumitkhond111-del](https://github.com/sumitkhond111-del): real line numbers for Gemini edits ([#44](https://github.com/TanbirRamim/vibereel/pull/44))
 - [@s1reyash](https://github.com/s1reyash): redacting Groq, Replicate and xAI keys ([#48](https://github.com/TanbirRamim/vibereel/pull/48))
+- [@AmitS1009](https://github.com/AmitS1009): Home, End and 0-9 seek shortcuts in the player ([#52](https://github.com/TanbirRamim/vibereel/pull/52))
 
 ## Development
 

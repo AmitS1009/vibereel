@@ -101,6 +101,28 @@ it('seeks with Home, End and digits without intercepting modified shortcuts', as
     expect(browserCanHandle).toBe(true);
     expect(await position()).toBe('50%');
 
+    // The older shortcuts must not swallow browser combos like Cmd+R or Ctrl+ArrowRight either.
+    const theme = await page.$eval('body', (b: HTMLElement) => b.dataset.theme);
+    await page.evaluate(() => {
+      for (const key of ['ArrowRight', 'ArrowLeft', 'r', 't', ' '])
+        for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
+          window.dispatchEvent(new KeyboardEvent('keydown', { key, [modifier]: true, cancelable: true }));
+    });
+    expect(await position()).toBe('50%');
+    expect(await page.$eval('body', (b: HTMLElement) => b.dataset.theme)).toBe(theme);
+
+    // Typing in a field on a page embedding the player should not seek.
+    await page.evaluate(() => {
+      const input = document.createElement('input');
+      input.id = 'probe';
+      document.body.appendChild(input);
+    });
+    await page.focus('#probe');
+    await page.keyboard.press('2');
+    await page.keyboard.press('Home');
+    expect(await position()).toBe('50%');
+    await page.$eval('#probe', (node: HTMLElement) => { node.blur(); node.remove(); });
+
     await page.keyboard.down('Shift');
     await page.keyboard.press('Digit3');
     await page.keyboard.up('Shift');
